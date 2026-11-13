@@ -45,5 +45,5 @@ The first-place team scored 0.013890. Our random holdout was 0.000053 higher, bu
 | Date | Work |
 |---|---|
 | 2026-11-13 | Set up the group repository, recorded the team details and checked all 79 predictors against the feature dictionary. |
-| 2026-11-13 | Ran the first partition, saved four EDA plots and compared zero and Ridge on later dates and on a random holdout. |
-| 2026-11-13 | Compared daily row and symbol coverage. The median day in the sample had 1,063 rows before the split and 1,456 after it. |
+| 2026-11-12 | Ran the first partition, saved four EDA plots and compared zero and Ridge on later dates and on a random holdout. |
+| 2026-11-10 | Compared daily row and symbol coverage. The median day in the sample had 1,063 rows before the split and 1,456 after it. |
