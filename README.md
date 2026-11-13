@@ -14,6 +14,8 @@ CENG313 · Group 1 · Assignment 1: exploratory data analysis and baselines.
 
 Predict `responder_6` from anonymized market observations indexed by trading date, time step and symbol. Each observation has 79 anonymized predictors and an evaluation weight. The notebook reads official training files in batches and samples rows using a fixed seed. It reports the files and rows scanned to distinguish the supplied data from the resulting sample. If only one partition is supplied, conclusions apply to that partition.
 
+The competition feature dictionary (`features.csv`) lists `feature_00` through `feature_78` exactly once. Its 17 Boolean columns (`tag_0` through `tag_16`) describe the predictors. Of the 79 predictors, 17 have one tag, 24 have two, 30 have three and 8 have four. The dictionary contains no dated observations, weights or target values. Those come from the training partitions.
+
 [Competition, data and download](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/data) · [Evaluation](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/overview/evaluation)
 
 ## How to run
@@ -39,3 +41,4 @@ The notebook explores the training period before inspecting validation scores. T
 | Date | Work |
 |---|---|
 | 2026-11-13 | Created the organization repository and defined the Assignment 1 data, validation and submission workflow. |
+| 2026-11-13 | Verified predictor coverage and tag counts against the official feature dictionary. |
