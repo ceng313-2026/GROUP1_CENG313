@@ -31,7 +31,7 @@ We fitted Ridge on dates 0 to 135 and tested it on dates 136 to 169. The model u
 
 On the later dates, Ridge cut weighted squared error by 1.58% compared with zero. The competition is closed, so we evaluated on a held-out split. For the random test we reserved 20% of the partition with `random_state=42`, trained a fresh model on 155,061 sampled rows from the remainder and scored every held-out row.
 
-The first-place team scored 0.013890. Our random holdout was 0.000053 higher, but it shares dates with training and covers a different period from the Kaggle test. We can't infer a leaderboard rank from it. Section 6 of the notebook compares all three leading scores and the eighth-place team's published notebook. We have no official submission score. [Final leaderboard](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/leaderboard?tab=public) · [Public notebook](https://www.kaggle.com/code/eivolkova/public-6th-place)
+The first-place team scored 0.013890. Our random holdout was 0.000053 higher, but it shares dates with training and covers a different period from the Kaggle test. We can't infer a leaderboard rank from it. Section 6 of the notebook compares all three leading scores and the eighth-place team's published notebook. We have no official submission score. [Our held-out test screenshot](submissions/assignment1-heldout-score.jpg). [Final leaderboard](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/leaderboard?tab=public) · [Public notebook](https://www.kaggle.com/code/eivolkova/public-6th-place)
 
 ## Run the notebook
 
@@ -46,3 +46,4 @@ The first-place team scored 0.013890. Our random holdout was 0.000053 higher, bu
 |---|---|
 | 2026-11-13 | Set up the group repository, recorded the team details and checked all 79 predictors against the feature dictionary. |
 | 2026-11-13 | Ran the first partition, saved four EDA plots and compared zero and Ridge on later dates and on a random holdout. |
+| 2026-11-13 | Compared daily row and symbol coverage. The median day in the sample had 1,063 rows before the split and 1,456 after it. |
