@@ -1,6 +1,10 @@
 # Jane Street Real-Time Market Data Forecasting
 
-CENG313 · Group 1 · Assignment 1: exploratory data analysis and baselines.
+CENG313 · Group 1 · Assignment 1
+
+[Open the Assignment 1 notebook](assignment1_eda_baseline.ipynb)
+
+Can we predict the next market response better than simply guessing zero? We tried a linear model on the first training partition and checked how it did on the last 34 dates. The notebook includes the four plots, our observations and the scores from that run.
 
 ## Team
 
@@ -10,35 +14,35 @@ CENG313 · Group 1 · Assignment 1: exploratory data analysis and baselines.
 | Ram00s | Ahmet Ali Çallar | 21118080033 |
 | MertY0 | Mert Yüce Daşbacak | 22118080040 |
 
-## Competition and data
+## Data and approach
 
-Predict `responder_6` from anonymized market observations indexed by trading date, time step and symbol. Each observation has 79 anonymized predictors and an evaluation weight. The notebook reads official training files in batches and samples rows using a fixed seed. It reports the files and rows scanned to distinguish the supplied data from the resulting sample. If only one partition is supplied, conclusions apply to that partition.
+Each row describes one symbol at one time step. We used the 79 anonymous features to predict `responder_6`. The first partition contains 1,944,210 rows. We took a reproducible 10% sample for the plots and the time-based test. It gave us 193,931 rows across 170 dates and 20 symbols. [Competition data](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/data)
 
-The competition feature dictionary (`features.csv`) lists `feature_00` through `feature_78` exactly once. Its 17 Boolean columns (`tag_0` through `tag_16`) describe the predictors. Of the 79 predictors, 17 have one tag, 24 have two, 30 have three and 8 have four. The dictionary contains no dated observations, weights or target values. Those come from the training partitions.
+We checked the feature names against `features.csv`. Its 17 tags run from `tag_0` to `tag_16`. Seventeen features have one tag, 24 have two, 30 have three and eight have four. Nine features were empty on every sampled training row. We filled partial gaps using training medians and kept fully missing columns constant.
 
-[Competition, data and download](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/data) · [Evaluation](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/overview/evaluation)
-
-## How to run
-
-1. Each member signs in to Kaggle and accepts the competition rules. Download the training data from the Data tab and extract it under `data/train.parquet/`, preserving the partition folders. Alternatively set `CENG313_TRAIN_PATH` to a single official training Parquet file. Dataset files stay outside Git.
-2. Clone this repository with your own authorized GitHub account. From the repository root run `python -m pip install -r requirements.txt`. Open `assignment1_eda_baseline.ipynb` with a Python 3 kernel. In Colab, put the repository folder and its data in Drive, mount Drive, and set the working directory to the repository root before running the analysis. A private repository requires authenticated access.
-3. Restart the kernel and run all cells. The default sample fraction is 0.005 for the full data. For a small partition or an official CSV extract, set `CENG313_SAMPLE_FRACTION=1` if it fits in memory. The notebook prints the active scope. Save the executed notebook with its outputs.
-4. To make a late submission, run the notebook to export `group1_ridge.npz`. Attach that file as a private input to a Kaggle code submission for the competition, along with the official competition input. Use the repository-authored `src/kaggle_entry.py` as its entry script, run the local gateway, save the successful version, and submit it. The server reads the fitted parameters and returns one prediction per incoming row. After Kaggle finishes, record the returned public/private scores here and add the actual result screenshot under `submissions/`.
-
-## Method
-
-The notebook explores the training period before inspecting validation scores. The later 20% of distinct dates form a chronological validation block. Exact duplicates and invalid keys, targets or weights are checked first. Median imputation and standardization are fitted on training dates. Only the 79 contemporaneous feature columns enter weighted Ridge regression. A constant zero forecast provides a reference under the competition's sample-weighted, zero-mean R². The local validation score and the Kaggle scores are separate measurements.
+We fitted Ridge on dates 0 to 135 and tested it on dates 136 to 169. The model used the observation weights during fitting. We compared its predictions with a constant zero on the same rows. Kaggle's weighted zero-mean R² gives the zero forecast a score of 0. [Evaluation metric](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/overview/evaluation)
 
 ## Results and submission history
 
-| Measurement | Status |
-|---|---|
-| Chronological validation, zero forecast and weighted Ridge | Awaiting a run on the official training data |
-| Kaggle late submission, public and private scores | Pending submission and score evidence |
+| Evaluation | Rows scored | Zero forecast | Weighted Ridge |
+|---|---:|---:|---:|
+| Last 34 dates of the sample | 48,979 | 0.000000 | 0.015760 |
+| Random 20% of the entire first partition | 388,842 | 0.000000 | 0.013943 |
+
+On the later dates, Ridge cut weighted squared error by 1.58% compared with zero. The competition is closed, so we evaluated on a held-out split. For the random test we reserved 20% of the partition with `random_state=42`, trained a fresh model on 155,061 sampled rows from the remainder and scored every held-out row.
+
+The first-place team scored 0.013890. Our random holdout was 0.000053 higher, but it shares dates with training and covers a different period from the Kaggle test. We can't infer a leaderboard rank from it. Section 6 of the notebook compares all three leading scores and the eighth-place team's published notebook. We have no official submission score. [Final leaderboard](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/leaderboard?tab=public) · [Public notebook](https://www.kaggle.com/code/eivolkova/public-6th-place)
+
+## Run the notebook
+
+1. Clone the repository and open a terminal in its root folder. Run `python -m pip install -r requirements.txt notebook` in a Python 3 environment.
+2. From the competition's Data tab, download `train.parquet/partition_id=0/part-0.parquet`. Put it at `data/train.parquet/partition_id=0/part-0.parquet` inside the repository. You can also set `CENG313_TRAIN_PATH` to the full path of that file. The raw data stays on your computer.
+3. Run `python -m notebook assignment1_eda_baseline.ipynb`, then choose **Restart Kernel and Run All Cells**. In Colab, put the cloned repository and the partition in Drive, mount Drive and change to the repository folder before running the cells.
+4. The notebook also saves the time-based model as `group1_ridge.npz`. Our entry script in `src/kaggle_entry.py` reads those parameters if the competition's inference gateway is used.
 
 ## Progress log
 
 | Date | Work |
 |---|---|
-| 2026-11-13 | Created the organization repository and defined the Assignment 1 data, validation and submission workflow. |
-| 2026-11-13 | Verified predictor coverage and tag counts against the official feature dictionary. |
+| 2026-11-13 | Set up the group repository, recorded the team details and checked all 79 predictors against the feature dictionary. |
+| 2026-11-13 | Ran the first partition, saved four EDA plots and compared zero and Ridge on later dates and on a random holdout. |
