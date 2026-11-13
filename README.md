@@ -7,8 +7,8 @@ CENG313 · Group 1 · Assignment 1: exploratory data analysis and baselines.
 | GitHub | Name | Student ID |
 |---|---|---|
 | karasungur | Mustafa Karasungur | 21118080038 |
-| Ram00s | Ahmet Ali Çallar | Pending member confirmation |
-| MertY0 | Pending member confirmation | Pending member confirmation |
+| Ram00s | Ahmet Ali Çallar | 21118080033 |
+| MertY0 | Mert Yüce Daşbacak | 22118080040 |
 
 ## Competition and data
 
