@@ -12,7 +12,7 @@ Can we predict the next market response better than simply guessing zero? We tri
 |---|---|---|
 | karasungur | Mustafa Karasungur | 21118080038 |
 | Ram00s | Ahmet Ali Çallar | 21118080033 |
-| MertY0 | Mert Yüce Daşbacak | 22118080040 |
+| mertyuced11 | Mert Yüce Daşbacak | 22118080040 |
 
 ## Data and approach
 
