@@ -1,7 +1,7 @@
 # Assignment 1 score evidence
 
-We set aside 388,842 rows from the first training partition before fitting the model. Weighted Ridge scored 0.013943 on these rows. The zero forecast scored 0.000000. The measure is the competition’s weighted zero-mean R².
+We set aside 388,842 rows from the first training partition before we fitted the model. We scored both forecasts on those rows using the competition’s weighted zero-mean R². We got 0.013943 with weighted Ridge and 0.000000 when we predicted zero for every row.
 
-The screenshot shows the output of our notebook. The leaderboard numbers underneath are published scores from other teams. Our team has no official Kaggle submission score.
+We saved the notebook output below. We used the published leaderboard scores underneath our result to compare our local test with other teams. We have no official Kaggle submission score.
 
-[View the held-out test output](assignment1-heldout-score.jpg)
+[View our held-out test output](assignment1-heldout-score.jpg)
