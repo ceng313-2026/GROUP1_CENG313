@@ -1,10 +1,10 @@
 # Jane Street Real-Time Market Data Forecasting
 
-CENG313 · Group 1 · Assignment 1
+CENG313 · Group 1
 
-[Open the Assignment 1 notebook](assignment1_eda_baseline.ipynb)
+[Assignment 1 · EDA and baselines](assignment1_eda_baseline.ipynb) · [Assignment 2 · Model comparison](assignment2_solution.ipynb)
 
-We asked whether we could predict the market response on later dates more accurately than by guessing zero. We tested a linear model on the first training partition, set aside the last 34 dates, and recorded our four plots and both model scores in the notebook.
+In Assignment 1, we tested whether a linear model could predict the market response on later dates more accurately than guessing zero. In Assignment 2, we ask whether small decision trees can improve on that linear model.
 
 ## Team
 
@@ -14,7 +14,23 @@ We asked whether we could predict the market response on later dates more accura
 | Ram00s | Ahmet Ali Çallar | 21118080033 |
 | mertyuced11 | Mert Yüce Daşbacak | 22118080040 |
 
-## Data and approach
+## Assignment 2 model comparison
+
+We want to find out whether a sequence of small trees can improve on Ridge on later dates. We kept the same 79 predictors, sampling rule and date split. The notebook compares zero, weighted Ridge and weighted histogram gradient boosting on the same rows. It reports the training and validation scores separately so we can check for overfitting.
+
+The saved run checks the metric and the model code with artificial inputs. **We have no Assignment 2 market score yet.** The [competition rules, section B.7](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/rules) restrict data use after the competition. We could not verify a separate license for course use.
+
+### Proposed division of work
+
+| Member | Assignment 2 task |
+|---|---|
+| `Ram00s` | Implement weighted boosting and compare it with the Assignment 1 baselines on identical rows. |
+| `karasungur` | Develop features available at prediction time and measure their effect with the model settings held fixed. |
+| `mertyuced11` | Select settings on earlier training dates and assess how performance varies over time. |
+
+Codex helped draft the Assignment 2 model code, notebook, documentation and checks.
+
+## Assignment 1 data and approach
 
 We used the 79 anonymous features to predict `responder_6` for each symbol at each time step. We took a reproducible 10% sample of the 1,944,210 rows in the first partition for our plots and time-based test. We ended up with 193,931 rows across 170 dates and 20 symbols. [Competition data](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/data)
 
@@ -22,7 +38,9 @@ We checked the feature names against `features.csv` and counted the tags from `t
 
 We fitted Ridge on dates 0 to 135 using the observation weights. We tested it on dates 136 to 169 and compared its predictions with guessing zero on the same rows. We used Kaggle's weighted zero-mean R², which gives the zero forecast a score of 0. [Evaluation metric](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/overview/evaluation)
 
-## Results and submission history
+## Assignment 1 results and submission history
+
+Competition closed — evaluated on a held-out split.
 
 | Evaluation | Rows scored | Zero forecast | Weighted Ridge |
 |---|---:|---:|---:|
@@ -33,12 +51,21 @@ On the later dates, we reduced weighted squared error by 1.58% with Ridge compar
 
 We scored 0.013943 on the random holdout, which was 0.000053 above the first-place team's published score of 0.013890. Our test shared dates with the training sample, while Kaggle used a separate period. In Section 6, we compared our result with the top three scores and the eighth-place team's public notebook. We have no official submission score or leaderboard rank. [Our held-out test screenshot](submissions/assignment1-heldout-score.jpg). [Final leaderboard](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/leaderboard?tab=public) · [Public notebook](https://www.kaggle.com/code/eivolkova/public-6th-place)
 
-## Run the notebook
+## Run the notebooks
 
-1. To run our notebook locally, clone this repository, open a terminal in its root folder and install the packages with `python -m pip install -r requirements.txt notebook` in a Python 3 environment.
-2. We used `train.parquet/partition_id=0/part-0.parquet` from the competition's Data tab. Download that file and place it at `data/train.parquet/partition_id=0/part-0.parquet`, or set `CENG313_TRAIN_PATH` to its full path.
-3. Start Jupyter with `python -m notebook assignment1_eda_baseline.ipynb` and choose **Restart Kernel and Run All Cells**. To run it in Colab, mount Drive and change to the repository folder containing the code and data.
-4. We saved our time-based model as `group1_ridge.npz`. Our entry script in `src/kaggle_entry.py` reads those parameters when using the competition's inference gateway.
+From the repository root, install the packages with `python -m pip install -r requirements.txt notebook`. Choose **Restart Kernel and Run All Cells** in the notebook you open. Keep data files outside Git.
+
+### Assignment 2
+
+Run `python -m notebook assignment2_solution.ipynb`. With no data file, the notebook shows our recorded Assignment 1 results and runs the software checks. It skips the market evaluation.
+
+If you have permission to use a training file for this purpose, set `CENG313_A2_TRAIN_PATH` to a single Parquet or CSV file with the competition training columns before starting Jupyter. The notebook refits both models. An exact comparison with our historical results requires the original partition and row order.
+
+### Assignment 1
+
+1. We used `train.parquet/partition_id=0/part-0.parquet` from the competition's Data tab. Only with permission for the intended use, place the file at `data/train.parquet/partition_id=0/part-0.parquet`, or set `CENG313_TRAIN_PATH` to its full path.
+2. Start Jupyter with `python -m notebook assignment1_eda_baseline.ipynb`. To run it in Colab, mount Drive and change to the repository folder containing the code and data.
+3. We saved our time-based model as `group1_ridge.npz`. Our entry script in `src/kaggle_entry.py` reads those parameters when using the competition's inference gateway.
 
 ## Progress log
 
@@ -47,3 +74,4 @@ We scored 0.013943 on the random holdout, which was 0.000053 above the first-pla
 | 2026-11-12 | We set up the group repository, recorded our team details and checked all 79 predictors against the feature dictionary. |
 | 2026-11-12 | We analyzed the first partition, saved four EDA plots and compared zero and Ridge on later dates and on a random holdout. |
 | 2026-11-13 | We compared daily row and symbol counts. We found a median of 1,063 rows per training day and 1,456 per validation day. |
+| 2026-12-27 | We added weighted boosting and checked the chronological comparison on artificial rows. Market evaluation is pending. |
