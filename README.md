@@ -22,6 +22,16 @@ The saved run examines our [Assignment 1 results](assignment1_eda_baseline.ipynb
 
 **We have no Assignment 2 market score yet.** The [competition rules, section B.7](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/rules) restrict data use after the competition. We could not verify a separate license for course use.
 
+### Assignment 2 · Hyperparameter selection and temporal stability (Mert)
+
+Run the notebook from top to bottom. Section 3 checks the implementation on artificial data. Section 4 repeats selection independently when an authorized input is supplied. Use at least five distinct dates after sampling, with nonzero weighted target energy in the pooled validation windows and outer validation set.
+
+1. Reserve the latest 20% of dates. Within the earlier dates, `src.models.tune_boosting` fits six candidates across three expanding training windows. Each validation window spans approximately 15% of the earlier dates.
+2. Starting from the reference, change one parameter at a time. The alternatives are learning rate 0.025, 100 iterations, 15 leaves, 50 observations per leaf or L2 penalty 10. Rank all six by pooled weighted zero-mean R² on out-of-fold predictions. The reference wins exact ties for first place.
+3. Refit the selected configuration on all earlier dates. Compare it with Ridge and zero on identical later rows. Report the training gap, weakest period, best-to-worst spread and number of blocks won. An overall gain concentrated in one block warrants caution.
+
+In the saved synthetic check, reducing the minimum leaf size from 100 to 50 raised the pooled inner score from 0.729659 to 0.886585. The selected model scored 0.946958 on training rows and 0.970462 on later artificial rows. The negative gap gives no indication of a training advantage in this example. The artificial V-shaped signal favors trees. These results say nothing about market performance, and the notebook discards the synthetic selection before the market comparison.
+
 ### Proposed division of work
 
 | Member | Assignment 2 task |
@@ -78,3 +88,4 @@ If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_P
 | 2026-11-13 | We compared daily row and symbol counts. We found a median of 1,063 rows per training day and 1,456 per validation day. |
 | 2026-12-27 | We added weighted boosting and checked the chronological comparison on artificial rows. Market evaluation is pending. |
 | 2026-12-27 | We reviewed the four saved Ridge scores, compared each model's weakest period with its overall score in the test pipeline and checked sampling across multiple Parquet files. |
+| 2026-12-27 | Added training-only expanding-window tuning, candidate scores, block ranges and synthetic checks. Market results remain pending. |
