@@ -16,9 +16,11 @@ In Assignment 1, we tested whether a linear model could predict the market respo
 
 ## Assignment 2 model comparison
 
-We want to find out whether a sequence of small trees can improve on Ridge on later dates. We kept the same 79 predictors, sampling rule and date split. The notebook compares zero, weighted Ridge and weighted histogram gradient boosting on the same rows. It reports the training and validation scores separately so we can check for overfitting.
+We compare a zero forecast, weighted Ridge and weighted histogram gradient boosting on identical rows. Both fitted models use the same 79 predictors. We report training and validation scores separately to check for overfitting. We also score the same predictions in four consecutive blocks of validation dates to see where each model struggles.
 
-The saved run checks the metric and the model code with artificial inputs. **We have no Assignment 2 market score yet.** The [competition rules, section B.7](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/rules) restrict data use after the competition. We could not verify a separate license for course use.
+The saved run examines our [Assignment 1 results](assignment1_eda_baseline.ipynb) and tests the comparison code on artificial inputs. Ridge scored 0.013201 on dates 154–161 and 0.021938 on dates 162–169. Its score over all 48,979 validation rows was 0.015760. We calculate this score across rows because each block contributes a different share of the weighted sum of squared targets.
+
+**We have no Assignment 2 market score yet.** The [competition rules, section B.7](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/rules) restrict data use after the competition. We could not verify a separate license for course use.
 
 ### Proposed division of work
 
@@ -28,7 +30,7 @@ The saved run checks the metric and the model code with artificial inputs. **We 
 | `karasungur` | Develop features available at prediction time and measure their effect with the model settings held fixed. |
 | `mertyuced11` | Select settings on earlier training dates and assess how performance varies over time. |
 
-Codex helped draft the Assignment 2 model code, notebook, documentation and checks.
+We used AI assistance to draft and test the Assignment 2 code and prepare the notebook and documentation.
 
 ## Assignment 1 data and approach
 
@@ -59,7 +61,7 @@ From the repository root, install the packages with `python -m pip install -r re
 
 Run `python -m notebook assignment2_solution.ipynb`. With no data file, the notebook shows our recorded Assignment 1 results and runs the software checks. It skips the market evaluation.
 
-If you have permission to use a training file for this purpose, set `CENG313_A2_TRAIN_PATH` to a single Parquet or CSV file with the competition training columns before starting Jupyter. The notebook refits both models. An exact comparison with our historical results requires the original partition and row order.
+If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_PATH` before starting Jupyter. It accepts a training Parquet file, a CSV file, a `partition_id=...` directory or a `train.parquet` directory. With the original first partition in the same row order, seed 42 and a 10% sampling probability reproduce the Assignment 1 split. For large Parquet inputs the notebook lowers the probability to target about 200,000 sampled rows. CSV input keeps the 10% rate. Always compare the models refitted together on the selected data.
 
 ### Assignment 1
 
@@ -75,3 +77,4 @@ If you have permission to use a training file for this purpose, set `CENG313_A2_
 | 2026-11-12 | We analyzed the first partition, saved four EDA plots and compared zero and Ridge on later dates and on a random holdout. |
 | 2026-11-13 | We compared daily row and symbol counts. We found a median of 1,063 rows per training day and 1,456 per validation day. |
 | 2026-12-27 | We added weighted boosting and checked the chronological comparison on artificial rows. Market evaluation is pending. |
+| 2026-12-27 | We reviewed the four saved Ridge scores, compared each model's weakest period with its overall score in the test pipeline and checked sampling across multiple Parquet files. |
