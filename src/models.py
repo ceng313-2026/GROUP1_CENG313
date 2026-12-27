@@ -37,19 +37,58 @@ def export_ridge(model, destination):
              coefficients=model["ridge"].coef_, intercept=model["ridge"].intercept_)
 
 
-def fit_boosting(frame):
-    """Fit a small nonlinear model on the same predictors as Assignment 1."""
+BOOSTING_GRID = {
+    "Reference": (0.05, 60, 7, 100, 1.0),
+    "Slower": (0.025, 60, 7, 100, 1.0),
+    "More rounds": (0.05, 100, 7, 100, 1.0),
+    "More leaves": (0.05, 60, 15, 100, 1.0),
+    "Smaller leaves": (0.05, 60, 7, 50, 1.0),
+    "Stronger L2": (0.05, 60, 7, 100, 10.0),
+}
+PARAMETERS = ("learning_rate", "max_iter", "max_leaf_nodes", "min_samples_leaf", "l2_regularization")
+
+
+def fit_boosting(frame, setting="Reference"):
+    """Fit the reference configuration unless a named candidate was selected."""
     model = HistGradientBoostingRegressor(
-        loss="squared_error",
-        learning_rate=0.05,
-        max_iter=60,
-        max_leaf_nodes=7,
-        min_samples_leaf=100,
-        l2_regularization=1.0,
-        early_stopping=False,  # Avoid a random internal split of the trading dates.
-        random_state=42,
+        **dict(zip(PARAMETERS, BOOSTING_GRID[setting])),
+        loss="squared_error", early_stopping=False, random_state=42,
     )
     return model.fit(frame[FEATURES], frame[TARGET], sample_weight=frame[WEIGHT])
+
+
+def tune_boosting(train):
+    """Select on three expanding windows of the outer training dates only."""
+    dates = np.sort(train.date_id.unique())
+    if len(dates) < 4 or train.date_id.isna().any():
+        raise ValueError("Tuning requires at least four distinct, known training dates.")
+    width = max(1, round(len(dates) * 0.15))
+    records = []
+    predictions = {name: [] for name in BOOSTING_GRID}
+    held = []
+    for fold in range(1, 4):
+        start = len(dates) - (4 - fold) * width
+        block = dates[start:start + width]
+        past = train.loc[train.date_id < block[0]]
+        future = train.loc[train.date_id.isin(block)]
+        held.append(future[[TARGET, WEIGHT]])
+        for name in BOOSTING_GRID:
+            model = fit_boosting(past, name)
+            pred = model.predict(future[FEATURES])
+            predictions[name].append(pred)
+            score = (weighted_zero_mean_r2(future[TARGET], pred, future[WEIGHT])
+                     if future[TARGET].ne(0).any() else np.nan)
+            records.append({"Setting": name, "Fold": fold, "Train end": dates[start - 1],
+                            "Valid start": block[0], "Valid end": block[-1],
+                            "Rows": len(future), "R2": score})
+    rows = pd.concat(held)
+    results = pd.DataFrame.from_dict(BOOSTING_GRID, orient="index", columns=PARAMETERS)
+    results["Pooled R2"] = [
+        weighted_zero_mean_r2(rows[TARGET], np.concatenate(predictions[name]), rows[WEIGHT])
+        for name in results.index
+    ]
+    results = results.sort_values("Pooled R2", ascending=False, kind="stable")
+    return results.index[0], results, pd.DataFrame(records)
 
 
 def score_date_blocks(valid, predictions, n_blocks=4):
@@ -75,14 +114,14 @@ def score_date_blocks(valid, predictions, n_blocks=4):
     return pd.DataFrame(records)
 
 
-def compare_models(train, valid, *, return_predictions=False):
+def compare_models(train, valid, *, return_predictions=False, setting="Reference"):
     """Score each fit once per split, optionally keeping validation forecasts for analysis."""
     if any(rows.empty or rows.date_id.isna().any() for rows in (train, valid)):
         raise ValueError("Both splits need rows with known dates.")
     if train.date_id.max() >= valid.date_id.min():
         raise ValueError("Training dates must precede all validation dates.")
 
-    models = {"Weighted Ridge": fit_ridge(train), "Weighted boosting": fit_boosting(train)}
+    models = {"Weighted Ridge": fit_ridge(train), "Weighted boosting": fit_boosting(train, setting)}
     scores = {}
     validation_forecasts = None
     for split, rows in [("Train", train), ("Validation", valid)]:
