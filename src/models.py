@@ -52,8 +52,31 @@ def fit_boosting(frame):
     return model.fit(frame[FEATURES], frame[TARGET], sample_weight=frame[WEIGHT])
 
 
-def compare_models(train, valid):
-    """Fit on earlier dates and score all three forecasts on the same prepared rows."""
+def score_date_blocks(valid, predictions, n_blocks=4):
+    """Score fixed forecasts on consecutive blocks of complete validation dates."""
+    dates = np.sort(valid["date_id"].unique())
+    if n_blocks < 1 or not len(dates) or valid["date_id"].isna().any():
+        raise ValueError("Provide at least one block and known validation dates.")
+    if not predictions.index.equals(valid.index):
+        raise ValueError("Prediction rows must match the validation index in order.")
+
+    records = []
+    for block in np.array_split(dates, min(n_blocks, len(dates))):
+        mask = valid["date_id"].isin(block)
+        y, w = valid.loc[mask, TARGET], valid.loc[mask, WEIGHT]
+        record = {"First date": block[0], "Last date": block[-1], "Rows": len(y),
+                  "Symbols": valid.loc[mask, "symbol_id"].nunique()}
+        # A block with only zero targets has no defined zero-mean R².
+        has_energy = y.ne(0).any()
+        for name in predictions:
+            pred = predictions.loc[mask, name]
+            record[name] = weighted_zero_mean_r2(y, pred, w) if has_energy else np.nan
+        records.append(record)
+    return pd.DataFrame(records)
+
+
+def compare_models(train, valid, *, return_predictions=False):
+    """Score each fit once per split, optionally keeping validation forecasts for analysis."""
     if any(rows.empty or rows.date_id.isna().any() for rows in (train, valid)):
         raise ValueError("Both splits need rows with known dates.")
     if train.date_id.max() >= valid.date_id.min():
@@ -61,9 +84,17 @@ def compare_models(train, valid):
 
     models = {"Weighted Ridge": fit_ridge(train), "Weighted boosting": fit_boosting(train)}
     scores = {}
+    validation_forecasts = None
     for split, rows in [("Train", train), ("Validation", valid)]:
-        x, y, weights = rows[FEATURES], rows[TARGET], rows[WEIGHT]
-        scores[split] = {"Zero forecast": weighted_zero_mean_r2(y, np.zeros(len(rows)), weights)}
+        x = rows[FEATURES]
+        forecasts = pd.DataFrame({"Zero forecast": 0.0}, index=rows.index)
         for name, model in models.items():
-            scores[split][name] = weighted_zero_mean_r2(y, model.predict(x), weights)
-    return pd.DataFrame(scores)
+            forecasts[name] = model.predict(x)
+        scores[split] = {
+            name: weighted_zero_mean_r2(rows[TARGET], forecasts[name], rows[WEIGHT])
+            for name in forecasts
+        }
+        if split == "Validation":
+            validation_forecasts = forecasts
+    result = pd.DataFrame(scores)
+    return (result, validation_forecasts) if return_predictions else result

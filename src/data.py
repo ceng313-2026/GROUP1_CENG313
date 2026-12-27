@@ -60,6 +60,21 @@ def load_sample(path, fraction=0.005, seed=42):
     return sample, {"training_files": len(files), "source_rows_scanned": rows_seen, "sample_rows": len(sample), "selected_columns": len(COLUMNS)}
 
 
+def load_comparison_sample(path, seed=42, expected_rows=200_000):
+    """Keep the A1 sampling rule, reducing the rate for large Parquet inputs."""
+    files = resolve_training_files(path)
+    fraction = 0.10
+    if files[0].suffix.lower() == ".parquet":
+        import pyarrow.parquet as parquet
+
+        rows = sum(parquet.read_metadata(file).num_rows for file in files)
+        if rows:
+            fraction = min(fraction, expected_rows / rows)
+    sample, coverage = load_sample(path, fraction=fraction, seed=seed)
+    coverage["fraction"] = fraction
+    return sample, coverage
+
+
 def prepare_rows(frame):
     missing_keys = frame[KEY].isna().any(axis=1)
     invalid = ~np.isfinite(frame[[TARGET, WEIGHT]]).all(axis=1) | (frame[WEIGHT] <= 0) | missing_keys
