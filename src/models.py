@@ -6,7 +6,7 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .data import FEATURES, TARGET, WEIGHT
+from .data import FEATURES, TARGET, WEIGHT, boosting_inputs
 
 
 def weighted_zero_mean_r2(y, predictions, weights):
@@ -48,13 +48,17 @@ BOOSTING_GRID = {
 PARAMETERS = ("learning_rate", "max_iter", "max_leaf_nodes", "min_samples_leaf", "l2_regularization")
 
 
-def fit_boosting(frame, setting="Reference"):
-    """Fit the reference configuration unless a named candidate was selected."""
-    model = HistGradientBoostingRegressor(
+def _boosting_model(setting):
+    """Keep tree settings identical when we change the input features."""
+    return HistGradientBoostingRegressor(
         **dict(zip(PARAMETERS, BOOSTING_GRID[setting])),
         loss="squared_error", early_stopping=False, random_state=42,
     )
-    return model.fit(frame[FEATURES], frame[TARGET], sample_weight=frame[WEIGHT])
+
+
+def fit_boosting(frame, setting="Reference"):
+    """Fit a named candidate on the 79 original inputs."""
+    return _boosting_model(setting).fit(frame[FEATURES], frame[TARGET], sample_weight=frame[WEIGHT])
 
 
 def tune_boosting(train):
@@ -114,13 +118,16 @@ def score_date_blocks(valid, predictions, n_blocks=4):
     return pd.DataFrame(records)
 
 
-def compare_models(train, valid, *, return_predictions=False, setting="Reference"):
-    """Score each fit once per split, optionally keeping validation forecasts for analysis."""
+def _check_dates(train, valid):
     if any(rows.empty or rows.date_id.isna().any() for rows in (train, valid)):
         raise ValueError("Both splits need rows with known dates.")
     if train.date_id.max() >= valid.date_id.min():
         raise ValueError("Training dates must precede all validation dates.")
 
+
+def compare_models(train, valid, *, return_predictions=False, setting="Reference"):
+    """Score each fit once per split, optionally keeping validation forecasts for analysis."""
+    _check_dates(train, valid)
     models = {"Weighted Ridge": fit_ridge(train), "Weighted boosting": fit_boosting(train, setting)}
     scores = {}
     validation_forecasts = None
@@ -137,3 +144,26 @@ def compare_models(train, valid, *, return_predictions=False, setting="Reference
             validation_forecasts = forecasts
     result = pd.DataFrame(scores)
     return (result, validation_forecasts) if return_predictions else result
+
+
+def compare_feature_sets(train, valid, *, setting):
+    """Fit three variants with the setting chosen on the original training dates."""
+    _check_dates(train, valid)
+    variants = {
+        "Missing count": {"missing_count": True},
+        "Magnitude": {"magnitude": True},
+        "Both": {"missing_count": True, "magnitude": True},
+    }
+    scores = {}
+    forecasts = pd.DataFrame(index=valid.index)
+    for name, options in variants.items():
+        x = boosting_inputs(train, **options)
+        model = _boosting_model(setting).fit(x, train[TARGET], sample_weight=train[WEIGHT])
+        train_score = weighted_zero_mean_r2(train[TARGET], model.predict(x), train[WEIGHT])
+        forecasts[name] = model.predict(boosting_inputs(valid, **options))
+        scores[name] = {
+            "Inputs": x.shape[1],
+            "Train": train_score,
+            "Validation": weighted_zero_mean_r2(valid[TARGET], forecasts[name], valid[WEIGHT]),
+        }
+    return pd.DataFrame.from_dict(scores, orient="index"), forecasts

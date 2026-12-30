@@ -85,6 +85,17 @@ def prepare_rows(frame):
     return rows.sort_values(KEY, kind="stable").reset_index(drop=True)
 
 
+def boosting_inputs(rows, *, missing_count=False, magnitude=False):
+    """Build predictors from the current row after non-finite values become NaN."""
+    x = rows[FEATURES].copy()
+    if missing_count:
+        # Count only the original predictors, before adding the magnitude column.
+        x["missing_count"] = x.isna().sum(axis=1).astype("int8")
+    if magnitude:
+        x["abs_feature_06"] = x["feature_06"].abs()
+    return x
+
+
 def split_by_date(frame, validation_fraction=0.2):
     if not 0 < validation_fraction < 1:
         raise ValueError("Validation fraction must be in (0, 1).")
