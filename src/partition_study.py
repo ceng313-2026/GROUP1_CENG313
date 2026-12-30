@@ -1,6 +1,7 @@
 """In-memory reference for the chronological four-partition experiment."""
 
 import numpy as np
+import pandas as pd
 
 from .data import FEATURES, TARGET, WEIGHT, boosting_inputs
 from .models import _boosting_model, _check_dates, fit_ridge, weighted_zero_mean_r2
@@ -67,3 +68,38 @@ def run_partition_study(train, validation, test):
         "train": _score(train, ridge, trees, report),
         "test": _score(test, ridge, trees, report),
     }
+
+
+def summarize_stability(blocks, models):
+    """Pool block R² by target energy and describe each model's observed range."""
+    scores = blocks[list(models)]
+    shares = blocks["energy_share"]
+    if len(blocks) < 2 or not np.isfinite(scores.to_numpy()).all():
+        raise ValueError("Provide at least two blocks with finite scores.")
+    if not shares.gt(0).all() or not np.isclose(shares.sum(), 1, rtol=0, atol=1e-12):
+        raise ValueError("Positive energy shares must sum to one.")
+    dates = blocks["begin"].astype(str) + "–" + blocks["end"].astype(str)
+    return pd.DataFrame({
+        "Pooled": shares @ scores,
+        "Lowest": scores.min(),
+        "Highest": scores.max(),
+        "Range": scores.max() - scores.min(),
+        "Weakest dates": scores.idxmin().map(dates),
+    })
+
+
+def compare_changes(scores, blocks, pairs):
+    """Compare fixed forecasts on identical rows. Ties do not count as wins."""
+    rows = []
+    for candidate, reference in pairs:
+        delta = scores.loc[candidate] - scores.loc[reference]
+        by_block = blocks[candidate] - blocks[reference]
+        rows.append({
+            "Comparison": f"{candidate} − {reference}",
+            "Validation": delta["Validation"],
+            "Test": delta["Test"],
+            "Blocks won": int(by_block.gt(0).sum()),
+            "Smallest change": by_block.min(),
+            "Largest change": by_block.max(),
+        })
+    return pd.DataFrame(rows).set_index("Comparison")

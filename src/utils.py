@@ -86,3 +86,67 @@ def plot_test_contributions(blocks, selected):
     ax.tick_params(length=0, pad=8)
     ax.grid(False, axis="y")
     return fig
+
+
+def plot_tree_diagnostics(grid, scores):
+    """Contrast checkpoint gains with the gap between training and validation."""
+    fig, (curve, gap) = plt.subplots(1, 2, figsize=(11, 3.8), layout="constrained")
+    ridge = scores.loc["Ridge", "Validation"]
+    curve.axhline(ridge, color="#12665e", linestyle="--", label="Ridge")
+    curve.plot(grid.index, grid["Raw"], "o-", color="#315a86", lw=2.4, label="Raw")
+    for n in [60, 100]:
+        value = grid.loc[n, "Raw"]
+        curve.annotate(f"{value:.6f}", (n, value), xytext=(0, 10),
+                       textcoords="offset points", ha="center", color="#234469")
+    curve.set_xticks(grid.index)
+    curve.set(xlabel="Trees", ylabel="Validation R²")
+    curve.margins(x=0.14, y=0.19)
+    curve.legend(loc="upper left", frameon=False)
+    curve.set_title("Validation on the 79 original inputs", loc="left", weight="bold", pad=12)
+
+    names = ["Ridge", "Raw/60", "Raw/100", "Count/100"]
+    values = (scores.Train - scores.Validation).loc[names]
+    colors = ["#12665e", "#8298ad", "#315a86", "#b74b20"]
+    bars = gap.barh(names, values, color=colors, height=0.55)
+    gap.bar_label(bars, fmt="%.6f", padding=5, fontsize=10)
+    gap.invert_yaxis()
+    gap.margins(x=0.32)
+    gap.grid(False, axis="y")
+    gap.set_xlabel("Training R² minus validation R²")
+    gap.set_title("Gap between periods", loc="left", weight="bold", pad=12)
+    return fig
+
+
+def plot_feature_stability(scores, stability):
+    """Compare added inputs at 100 trees, then show the four-block score ranges."""
+    fig, (effect, spread) = plt.subplots(1, 2, figsize=(11.5, 4), layout="constrained")
+    variants = ["Count/100", "Magnitude/100", "Both/100"]
+    for split, offset, color in [("Validation", -0.16, "#8ea7bb"), ("Test", 0.16, "#264e74")]:
+        delta = scores.loc[variants, split] - scores.loc["Raw/100", split]
+        bars = effect.barh([i + offset for i in range(len(delta))], delta,
+                           height=0.27, color=color, label=split)
+        effect.bar_label(bars, fmt="%+.7f", padding=4, fontsize=9)
+    effect.set_yticks(range(3), ["Count", "Magnitude", "Both"])
+    effect.invert_yaxis()
+    effect.axvline(0, lw=1, color="#405465")
+    effect.margins(x=0.41)
+    effect.set_xticks([])
+    effect.set_title("R² change from Raw/100", loc="left", weight="bold", pad=12)
+    effect.legend(loc="upper center", bbox_to_anchor=(0.5, -0.05), ncol=2, frameon=False)
+
+    names = ["Ridge", "Raw/60", "Raw/100", "Count/100"]
+    colors = ["#12665e", "#8298ad", "#315a86", "#b74b20"]
+    rows = stability.loc[names]
+    spread.hlines(names, rows.Lowest, rows.Highest, colors=colors, linewidth=4)
+    for field in ["Lowest", "Highest"]:
+        spread.scatter(rows[field], names, color=colors, marker="|", s=130, linewidths=2)
+    spread.scatter(rows.Pooled, names, color=colors, edgecolor="white", s=100, zorder=3)
+    spread.invert_yaxis()
+    spread.grid(False, axis="y")
+    spread.margins(x=0.09, y=0.18)
+    spread.set_xlabel("Test R²   ·   Dots show pooled scores", labelpad=9)
+    spread.set_title("Lowest to highest block R²", loc="left", weight="bold", pad=12)
+    for ax in (effect, spread):
+        ax.spines[["left", "bottom"]].set_visible(False)
+        ax.tick_params(length=0, pad=7)
+    return fig
