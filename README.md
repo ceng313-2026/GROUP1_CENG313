@@ -34,7 +34,18 @@ Section 3 prints the package versions, candidate scores and training gap for a r
 
 ### Feature engineering
 
-Section 5 counts missing predictors in the current row and adds the magnitude of `feature_06` while keeping its signed value. Both transformations work on one observation at a time. The experiment compares the original 79 inputs, each addition separately and both together. All four runs use the setting chosen on the original training inputs. The notebook checks feature values and row alignment, then reports overall and period-by-period changes when an authorized file is supplied.
+In [Assignment 2, Section 5](assignment2_solution.ipynb), we keep all 79 predictors and build two more from the current row. On the Assignment 1 training dates, 35 columns had gaps in some rows and nine were always empty. We use `missing_count` to see whether the number of gaps matters. We also try `abs_feature_06` because `feature_06` had the strongest individual correlation in absolute terms. Keeping the signed value lets a tree use both direction and magnitude.
+
+| Boosting run | Extra columns | Inputs |
+|---|---|---:|
+| Original | None | 79 |
+| Missing count | `missing_count` | 80 |
+| Magnitude | `abs_feature_06` | 80 |
+| Both | `missing_count` and `abs_feature_06` | 81 |
+
+All four runs share the same dates, rows, weights and the setting selected on the original 79 inputs. The notebook checks feature values and row alignment, then reports overall and period-by-period changes when an authorized file is supplied.
+
+**Change vs original** measures the difference in weighted zero-mean R² from the 79-input boosting run. We look first at the change across all validation rows, then at consistency across date blocks and the gap between training and validation. We keep the original predictors if none of the additions improves the overall score. Otherwise, we prefer a single addition if the second one brings no further gain.
 
 ### Contributions
 
@@ -42,7 +53,7 @@ Section 5 counts missing predictors in the current row and adds the magnitude of
 |---|---|
 | `Ram00s` | Weighted boosting, chronological comparison, feature experiments, integration and reproducibility checks. |
 | `mertyuced11` | Expanding-window selection, parameter search and temporal stability analysis. |
-| `karasungur` | Assignment 1 daily coverage and date-block analysis used as the reference in Assignment 2. |
+| `karasungur` | Daily coverage and date-block analysis for Assignment 1. Input checks, the row C example and the comparison of paired versus single features for Assignment 2. |
 
 We used AI assistance to draft and test the Assignment 2 code and prepare the notebook and documentation.
 
@@ -75,6 +86,8 @@ From the repository root, install the packages with `python -m pip install -r re
 
 Run `python -m notebook assignment2_solution.ipynb` with `CENG313_A2_TRAIN_PATH` unset to reproduce the saved run. It reads no market data. The setup cell records the tested Python and package versions. Exact synthetic scores can vary across library versions.
 
+In Section 5, filling one gap in row C with −3.5 reduces the missing count from 2 to 1 and gives a magnitude of 3.5. The last cell leaves the market comparison pending.
+
 If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_PATH` before starting Jupyter. It accepts a training Parquet file, a CSV file, a `partition_id=...` directory or a `train.parquet` directory. With the original first partition in the same row order, seed 42 and a 10% sampling probability reproduce the Assignment 1 split. For large Parquet inputs the notebook lowers the probability to target about 200,000 sampled rows. CSV input keeps the 10% rate. Use at least five distinct dates after sampling. Both the pooled inner windows and the final validation period need a positive weighted sum of squared targets. Compare the models refitted together on the selected rows.
 
 ### Assignment 1
@@ -94,3 +107,4 @@ If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_P
 | 2026-12-27 | We reviewed the four saved Ridge scores, compared each model's weakest period with its overall score in the test pipeline and checked sampling across multiple Parquet files. |
 | 2026-12-27 | Added training-only expanding-window tuning, candidate scores, block ranges and synthetic checks. Market results remain pending. |
 | 2026-12-30 | We added two row-level features, held the selected tree settings fixed across four input sets, checked the saved outputs and compared the two groups’ evaluation periods. |
+| 2026-12-30 | We checked the two 80-column inputs separately and added a comparison of both features against the better single addition. |
