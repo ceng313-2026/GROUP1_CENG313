@@ -16,29 +16,33 @@ In Assignment 1, we tested whether a linear model could predict the market respo
 
 ## Assignment 2 model comparison
 
-We compare a zero forecast, weighted Ridge and weighted histogram gradient boosting on identical rows. Both fitted models use the same 79 predictors. We report training and validation scores separately to check for overfitting. We also score the same predictions in four consecutive blocks of validation dates to see where each model struggles.
+**Our measured result.** Ridge reduced weighted squared error by 1.58% against the zero forecast on the 48,979 later rows in [Assignment 1](assignment1_eda_baseline.ipynb). Its weighted zero-mean R² was 0.015760 overall. Across the four date ranges it varied from 0.013201 on dates 154–161 to 0.021938 on dates 162–169.
 
-The saved run examines our [Assignment 1 results](assignment1_eda_baseline.ipynb) and tests the comparison code on artificial inputs. Ridge scored 0.013201 on dates 154–161 and 0.021938 on dates 162–169. Its score over all 48,979 validation rows was 0.015760. We calculate this score across rows because each block contributes a different share of the weighted sum of squared targets.
+**What we could test.** Our [solution notebook](assignment2_solution.ipynb) checks a nonlinear model, its parameter selection and two additional features on artificial inputs. We have no new Jane Street score for boosting. The competition ended on [14 July 2025](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/overview/timeline). [Rule B.7](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/rules) limits data use and requires deletion after the competition. We could not verify a separate educational license.
 
-**We have no Assignment 2 market score yet.** The [competition rules, section B.7](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/rules) restrict data use after the competition. We could not verify a separate license for course use.
+### A second evaluation on the same competition
 
-### Assignment 2 · Hyperparameter selection and temporal stability (Mert)
+[GROUP02's reported results](https://github.com/ceng313-2026/GROUP02_CENG313/blob/e0285a96d29b83f9128912a72f3a1d1af1918289/assignment2_solution.ipynb) cover 5,609,560 rows on dates 1548–1698 in a study using partitions 6–9. CatBoost scored 0.00231. Their ensemble scored 0.00458 on the same rows they used to choose its weights. Our holdout used dates 136–169 in partition 0. Section 1 explains why the different dates and samples prevent a direct model ranking.
 
-Run the notebook from top to bottom. Section 3 checks the implementation on artificial data. Section 4 repeats selection independently when an authorized input is supplied. Use at least five distinct dates after sampling, with nonzero weighted target energy in the pooled validation windows and outer validation set.
+### Hyperparameter selection and temporal stability
 
-1. Reserve the latest 20% of dates. Within the earlier dates, `src.models.tune_boosting` fits six candidates across three expanding training windows. Each validation window spans approximately 15% of the earlier dates.
-2. Starting from the reference, change one parameter at a time. The alternatives are learning rate 0.025, 100 iterations, 15 leaves, 50 observations per leaf or L2 penalty 10. Rank all six by pooled weighted zero-mean R² on out-of-fold predictions. The reference wins exact ties for first place.
-3. Refit the selected configuration on all earlier dates. Compare it with Ridge and zero on identical later rows. Report the training gap, weakest period, best-to-worst spread and number of blocks won. An overall gain concentrated in one block warrants caution.
+1. Reserve the latest 20% of dates. In the earlier 80%, `src.models.tune_boosting` fits six candidates on three expanding training windows. Each validation window spans about 15% of the earlier dates.
+2. Vary one parameter at a time. The alternatives use a learning rate of 0.025, 100 iterations, 15 leaves, 50 observations per leaf or an L2 penalty of 10. Rank the candidates by pooled weighted zero-mean R² across the validation windows. The reference wins exact ties.
+3. Refit the selected configuration and Ridge on all earlier dates using the same 79 predictors. Evaluate both against zero on the same later rows. Inspect the training gap, weakest period, best-to-worst spread and number of blocks won.
 
-In the saved synthetic check, reducing the minimum leaf size from 100 to 50 raised the pooled inner score from 0.729659 to 0.886585. The selected model scored 0.946958 on training rows and 0.970462 on later artificial rows. The negative gap gives no indication of a training advantage in this example. The artificial V-shaped signal favors trees. These results say nothing about market performance, and the notebook discards the synthetic selection before the market comparison.
+Section 3 prints the package versions, candidate scores and training gap for a reproducible **synthetic check**. The artificial target has a V-shaped relationship with one predictor. Section 4 selects settings independently whenever an authorized file is supplied.
 
-### Proposed division of work
+### Feature engineering
 
-| Member | Assignment 2 task |
+Section 5 counts missing predictors in the current row and adds the magnitude of `feature_06` while keeping its signed value. Both transformations work on one observation at a time. The experiment compares the original 79 inputs, each addition separately and both together. All four runs use the setting chosen on the original training inputs. The notebook checks feature values and row alignment, then reports overall and period-by-period changes when an authorized file is supplied.
+
+### Contributions
+
+| Member | Work in the repository |
 |---|---|
-| `Ram00s` | Implement weighted boosting and compare it with the Assignment 1 baselines on identical rows. |
-| `karasungur` | Develop features available at prediction time and measure their effect with the model settings held fixed. |
-| `mertyuced11` | Select settings on earlier training dates and assess how performance varies over time. |
+| `Ram00s` | Weighted boosting, chronological comparison, feature experiments, integration and reproducibility checks. |
+| `mertyuced11` | Expanding-window selection, parameter search and temporal stability analysis. |
+| `karasungur` | Assignment 1 daily coverage and date-block analysis used as the reference in Assignment 2. |
 
 We used AI assistance to draft and test the Assignment 2 code and prepare the notebook and documentation.
 
@@ -69,9 +73,9 @@ From the repository root, install the packages with `python -m pip install -r re
 
 ### Assignment 2
 
-Run `python -m notebook assignment2_solution.ipynb`. With no data file, the notebook shows our recorded Assignment 1 results and runs the software checks. It skips the market evaluation.
+Run `python -m notebook assignment2_solution.ipynb` with `CENG313_A2_TRAIN_PATH` unset to reproduce the saved run. It reads no market data. The setup cell records the tested Python and package versions. Exact synthetic scores can vary across library versions.
 
-If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_PATH` before starting Jupyter. It accepts a training Parquet file, a CSV file, a `partition_id=...` directory or a `train.parquet` directory. With the original first partition in the same row order, seed 42 and a 10% sampling probability reproduce the Assignment 1 split. For large Parquet inputs the notebook lowers the probability to target about 200,000 sampled rows. CSV input keeps the 10% rate. Always compare the models refitted together on the selected data.
+If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_PATH` before starting Jupyter. It accepts a training Parquet file, a CSV file, a `partition_id=...` directory or a `train.parquet` directory. With the original first partition in the same row order, seed 42 and a 10% sampling probability reproduce the Assignment 1 split. For large Parquet inputs the notebook lowers the probability to target about 200,000 sampled rows. CSV input keeps the 10% rate. Use at least five distinct dates after sampling. Both the pooled inner windows and the final validation period need a positive weighted sum of squared targets. Compare the models refitted together on the selected rows.
 
 ### Assignment 1
 
@@ -89,3 +93,4 @@ If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_P
 | 2026-12-27 | We added weighted boosting and checked the chronological comparison on artificial rows. Market evaluation is pending. |
 | 2026-12-27 | We reviewed the four saved Ridge scores, compared each model's weakest period with its overall score in the test pipeline and checked sampling across multiple Parquet files. |
 | 2026-12-27 | Added training-only expanding-window tuning, candidate scores, block ranges and synthetic checks. Market results remain pending. |
+| 2026-12-30 | We added two row-level features, held the selected tree settings fixed across four input sets, checked the saved outputs and compared the two groups’ evaluation periods. |
