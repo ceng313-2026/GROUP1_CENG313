@@ -44,11 +44,40 @@ Higher scores mean lower error. Raw uses the original 79 inputs. Count adds `mis
 
 We trained four histogram gradient boosting models and checked each one after 20, 40, 60, 80 and 100 trees. We compared these 20 forecasts with zero and weighted Ridge on partition 3. We chose the highest validation score before evaluating partition 4 and kept the fits from partitions 1 and 2. We used a learning rate of 0.05, at most seven leaves, at least 100 rows per leaf, L2 of 1 and seed 42. Automatic early stopping was off.
 
+### Which change helped on later dates?
+
+We first changed the tree count with the original 79 inputs, then added the missing count at 100 trees. Positive differences favor the first model. Each win counts one test block, regardless of its size.
+
+| Comparison | Validation R² change | Test R² change | Test blocks won |
+|---|---:|---:|---:|
+| Raw/100 − Raw/60 | +0.00084428 | **+0.00189167** | **4 of 4** |
+| Count/100 − Raw/100 | +0.00001340 | −0.00005559 | 1 of 4 |
+| Count/100 − Ridge | +0.00222617 | −0.00100083 | 3 of 4 |
+
+![Raw validation R² rose with tree count. The gap between training and validation grew from 60 to 100 trees.](results/tree_diagnostics.png)
+
+**The 40 extra trees helped in every test block.** The training score rose more than the validation score, widening the gap from 0.004914 to 0.006802. Adding the missing count helped only in the final test block. Together the two changes improved test R² by 0.00183608 over the original 60 trees.
+
 ### Why did Ridge win overall?
 
 Count/100 beat Ridge on **96 of 170 test dates** and in **three of four blocks**. Dates 766–807 accounted for 24.82% of the rows and 42.70% of the metric denominator. That block alone cost Count/100 **0.0013934** points. The other three added just **0.0003926**. The notebook checks that weighting each block by its share of the sum of weighted squared targets recovers the pooled score for every model.
 
 ![Contributions to the test score difference. The loss on dates 766–807 outweighs the three gains.](results/test_periods.png)
+
+As a sensitivity check we recalculated the gap four times, omitting a different block each time and rescaling the remaining weights. Only omitting dates 766–807 would put Count/100 ahead of Ridge, by 0.00068506. We kept all four blocks in the reported scores.
+
+### How stable were the scores?
+
+| Model | Lowest block R² | Highest block R² | Range | Weakest dates |
+|---|---:|---:|---:|---|
+| Ridge | 0.008587 | 0.012433 | 0.003846 | 808–849 |
+| Raw/60 | 0.007007 | 0.008460 | 0.001454 | 766–807 |
+| Raw/100 | 0.009260 | 0.010087 | 0.000827 | 766–807 |
+| Count/100 | 0.009169 | 0.010001 | 0.000832 | 766–807 |
+
+![All three additions lowered test R² relative to Raw/100. The two 100-tree models shown had narrower ranges than Ridge.](results/feature_stability.png)
+
+Count/100 had a narrower range and a higher minimum than Ridge. Ridge still had the lowest pooled error. Four consecutive periods give limited evidence about future stability. We would test any new settings on fresh dates and keep the current validation choice fixed.
 
 [Notebook, Sections 4–6](assignment2_solution.ipynb) · [Aggregate scores](results/assignment2_scores.json) · [Training and selection code](src/partition_study.py)
 
@@ -81,13 +110,13 @@ In [Assignment 2, Section 5](assignment2_solution.ipynb), we keep all 79 predict
 
 We compared the four input sets at 100 trees, the best checkpoint for the original inputs on validation. All four runs used the same rows and weights. The notebook checks the new values and row alignment, including the change in row C when one missing value becomes −3.5.
 
-**Change vs original** measures the difference in weighted zero-mean R² from the 79-input model. Count improved validation R² by **0.00001340** in the pooled comparison and won two of four validation blocks. Its test R² fell **0.00005559** below Raw/100. Adding magnitude to Count lowered R² by **0.00022065** on validation and **0.00015367** on test. The pair failed to improve on the better single feature. We would retain Ridge as our benchmark and use a fresh evaluation period for any further model changes.
+**Change vs original** measures the difference in weighted zero-mean R² from the 79-input model. Count improved validation R² by **0.00001340** in the pooled comparison and won two of four validation blocks. Its test R² fell **0.00005559** below Raw/100. Adding magnitude to Count lowered R² by **0.00022065** on validation and **0.00015367** on test. The pair failed to improve on the better single feature.
 
 ### Contributions
 
 | Member | Work in the repository |
 |---|---|
-| `Ram00s` | Weighted boosting, four-partition experiment, feature comparisons, results, plots and reproducibility checks. |
+| `Ram00s` | Weighted boosting, four-partition experiment, feature comparisons, block sensitivity analysis, figures and automated tests. |
 | `mertyuced11` | Expanding-window selection, parameter search and temporal stability analysis. |
 | `karasungur` | Daily coverage and date-block analysis for Assignment 1. Input checks, the row C example and the comparison of paired versus single features for Assignment 2. |
 
@@ -120,13 +149,35 @@ From the repository root, install the packages with `python -m pip install -r re
 
 ### Assignment 2
 
-Run `python -m notebook assignment2_solution.ipynb` from the repository root with `CENG313_A2_TRAIN_PATH` unset. The default run tests the code on artificial rows, selects the winning checkpoint from saved validation scores, verifies the seven pooled test scores and regenerates both figures inline. It requires no competition files or Kaggle account. The setup cell reports the Python and package versions. Synthetic scores may vary across versions.
+**Reproduce the report offline.** With `CENG313_A2_TRAIN_PATH` unset, run `python -m notebook assignment2_solution.ipynb` and execute all cells. The notebook checks the code on artificial rows and uses [saved measurements](results/assignment2_scores.json) for the market analysis. It repeats validation selection, checks the seven pooled test scores and redraws the figures. It needs no Kaggle account. One local check took about 8 seconds with a peak kernel working set of about 231 MiB. These figures cover the offline run only.
 
-**Training reference.** [`run_partition_study(train, validation, test)`](src/partition_study.py) takes three prepared data frames in chronological order. With authorized inputs, use `src.data.prepare_rows` on partitions 1 and 2 together, then separately on 3 and 4. The reference uses in-memory scikit-learn estimators and needs substantial RAM at full size. The recorded run accumulated Ridge statistics and binned predictors in batches to save memory. Scikit-learn's 200,000-row sample determined bin boundaries only. All 5,841,120 training rows contributed to fitting.
+**Run the automated tests.** From the repository root, with the packages in `requirements.txt` installed, run the following command. No notebook server, downloaded data or credentials are needed.
 
-**Optional sampled experiment.** This appendix has its own 80/20 date split and expanding windows. It leaves the four-partition results unchanged.
+```bash
+python -m unittest discover -s tests -v
+```
 
-If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_PATH` before starting Jupyter. It accepts a training Parquet file, a CSV file, a `partition_id=...` directory or a `train.parquet` directory. With the original first partition in the same row order, seed 42 and a 10% sampling probability reproduce the Assignment 1 split. For large Parquet inputs the notebook lowers the probability to target about 200,000 sampled rows. CSV input keeps the 10% rate. Use at least five distinct dates after sampling. Both the pooled inner windows and the final validation period need a positive weighted sum of squared targets. Compare the models refitted together on the selected rows.
+- [Pipeline tests](tests/test_pipeline.py) check row cleaning, feature isolation, weight handling, chronological splits, prediction alignment and checkpoint scores against separate fits. Changing only the test targets must leave selection and validation results unchanged.
+- [Result tests](tests/test_results.py) check the date and row totals, validation winner, score reconstruction from both RMSE and block weights, and the effects of changing tree count, features and test periods. We use aggregate scores for these checks. The daily win count comes from the original run.
+
+We tested with Python 3.12.3, NumPy 2.5.5, pandas 3.1.2, SciPy 1.18.1, scikit-learn 1.10.0, PyArrow 27.0.0, Matplotlib 3.11.2 and threadpoolctl 3.8.0. Synthetic scores can vary across versions.
+
+#### Training reference and input layout
+
+The [competition Data tab](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/data) lists a `train.parquet` directory. For authorized use, the four input paths below are relative to that directory. Keep the files outside Git.
+
+| Input | Role | Rows |
+|---|---|---:|
+| `partition_id=1/part-0.parquet` | Train | 2,804,247 |
+| `partition_id=2/part-0.parquet` | Train | 3,036,873 |
+| `partition_id=3/part-0.parquet` | Select model | 4,016,784 |
+| `partition_id=4/part-0.parquet` | Test | 5,022,952 |
+
+[`run_partition_study(train, validation, test)`](src/partition_study.py) takes three prepared data frames. Use `src.data.prepare_rows` on partitions 1 and 2 together, then separately on 3 and 4. The in-memory reference returns the selected model and three score dictionaries. The original run accumulated Ridge statistics and binned predictors in batches. Scikit-learn used 200,000 training rows for bin boundaries and all 5,841,120 rows for fitting. The reference needs more memory and does not regenerate the complete results file with block statistics and daily counts.
+
+#### Optional sampled experiment
+
+`CENG313_A2_TRAIN_PATH` activates only the appendix. Set it before starting Jupyter for a separate experiment on an authorized Parquet file, CSV, partition directory or `train.parquet` directory. The notebook samples 10% with seed 42, lowering that probability for large Parquet inputs to target about 200,000 rows. It reserves the latest 20% of sampled dates, then tunes on three earlier windows. The sample needs at least five dates and positive weighted target energy in the pooled tuning windows and final validation period. The appendix leaves the four-partition results unchanged.
 
 ### Assignment 1
 
@@ -147,3 +198,4 @@ If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_P
 | 2026-12-30 | We added two row-level features, held the selected tree settings fixed across four input sets, checked the saved outputs and compared the two groups’ evaluation periods. |
 | 2026-12-30 | We checked the two 80-column inputs separately and added a comparison of both features against the better single addition. |
 | 2026-12-30 | We reported the full comparison on partitions 1–4, checked the selection against saved validation scores and explained the test result by date block. |
+| 2026-12-30 | We separated the effect of tree count from the effect of missing values, compared test ranges, checked the influence of each block and added offline tests. |
