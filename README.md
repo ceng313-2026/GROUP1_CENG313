@@ -79,7 +79,7 @@ As a sensitivity check we recalculated the gap four times, omitting a different 
 
 Count/100 had a narrower range and a higher minimum than Ridge. Ridge still had the lowest pooled error. Four consecutive periods give limited evidence about future stability. We would test any new settings on fresh dates and keep the current validation choice fixed.
 
-[Notebook, Sections 4–6](assignment2_solution.ipynb) · [Aggregate scores](results/assignment2_scores.json) · [Training and selection code](src/partition_study.py)
+[Notebook, Sections 4–6](assignment2_solution.ipynb) · [Aggregate scores](results/assignment2_scores.json) · [Full experiment](src/run_experiment.py) · [Selection and stability](src/partition_study.py)
 
 ### Comparison with earlier evaluations
 
@@ -116,7 +116,7 @@ We compared the four input sets at 100 trees, the best checkpoint for the origin
 
 | Member | Work in the repository |
 |---|---|
-| `Ram00s` | Weighted boosting, four-partition experiment, feature comparisons, block sensitivity analysis, figures and automated tests. |
+| `Ram00s` | Weighted boosting, four-partition experiment, memory-efficient training and scoring, feature comparisons, block sensitivity analysis, figures and automated tests. |
 | `mertyuced11` | Expanding-window selection, parameter search and temporal stability analysis. |
 | `karasungur` | Daily coverage and date-block analysis for Assignment 1. Input checks, the row C example and the comparison of paired versus single features for Assignment 2. |
 
@@ -149,9 +149,9 @@ From the repository root, install the packages with `python -m pip install -r re
 
 ### Assignment 2
 
-**Reproduce the report offline.** With `CENG313_A2_TRAIN_PATH` unset, run `python -m notebook assignment2_solution.ipynb` and execute all cells. The notebook checks the code on artificial rows and uses [saved measurements](results/assignment2_scores.json) for the market analysis. It repeats validation selection, checks the seven pooled test scores and redraws the figures. It needs no Kaggle account. One local check took about 8 seconds with a peak kernel working set of about 231 MiB. These figures cover the offline run only.
+**Reproduce the report offline.** With both `CENG313_A2_TRAIN_PATH` and `CENG313_A2_REPORT` unset, run `python -m notebook assignment2_solution.ipynb` and execute all cells. The notebook checks the code on artificial rows and uses [saved measurements](results/assignment2_scores.json) for the market analysis. It repeats validation selection, checks the seven pooled test scores and redraws the figures. It needs no Kaggle account. One local check took about 8 seconds with a peak kernel working set of about 231 MiB. These figures cover the offline run only.
 
-**Run the automated tests.** From the repository root, with the packages in `requirements.txt` installed, run the following command. No notebook server, downloaded data or credentials are needed.
+**Run the automated tests.** From the repository root, with the packages in `requirements-experiment.txt` installed, run the following command. No notebook server, downloaded data or credentials are needed.
 
 ```bash
 python -m unittest discover -s tests -v
@@ -159,21 +159,38 @@ python -m unittest discover -s tests -v
 
 - [Pipeline tests](tests/test_pipeline.py) check row cleaning, feature isolation, weight handling, chronological splits, prediction alignment and checkpoint scores against separate fits. Changing only the test targets must leave selection and validation results unchanged.
 - [Result tests](tests/test_results.py) check the date and row totals, validation winner, score reconstruction from both RMSE and block weights, and the effects of changing tree count, features and test periods. We use aggregate scores for these checks. The daily win count comes from the original run.
+- [End-to-end tests](tests/test_experiment.py) build four small Parquet partitions in a temporary directory, run the training command and compare scores with separate in-memory fits. The fit comparison requires scikit-learn 1.10.0. The tests also check file selection, duplicate keys across batches, dates, median imputation, daily errors and output protection.
 
-We tested with Python 3.12.3, NumPy 2.5.5, pandas 3.1.2, SciPy 1.18.1, scikit-learn 1.10.0, PyArrow 27.0.0, Matplotlib 3.11.2 and threadpoolctl 3.8.0. Synthetic scores can vary across versions.
+#### Retrain from local Parquet files
 
-#### Training reference and input layout
+Use only inputs authorized for this purpose. The [competition Data tab](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/data) lists a `train.parquet` directory. The runner works with local files and needs no Kaggle credentials. The default input layout is shown below.
 
-The [competition Data tab](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/data) lists a `train.parquet` directory. For authorized use, the four input paths below are relative to that directory. Keep the files outside Git.
+| Path relative to `data/train.parquet/` | Role | Dates | Rows |
+|---|---|---|---:|
+| `partition_id=1/part-0.parquet` | Train | 170–339 | 2,804,247 |
+| `partition_id=2/part-0.parquet` | Train | 340–509 | 3,036,873 |
+| `partition_id=3/part-0.parquet` | Select model | 510–679 | 4,016,784 |
+| `partition_id=4/part-0.parquet` | Test | 680–849 | 5,022,952 |
 
-| Input | Role | Rows |
-|---|---|---:|
-| `partition_id=1/part-0.parquet` | Train | 2,804,247 |
-| `partition_id=2/part-0.parquet` | Train | 3,036,873 |
-| `partition_id=3/part-0.parquet` | Select model | 4,016,784 |
-| `partition_id=4/part-0.parquet` | Test | 5,022,952 |
+**Setup.** Use a fresh Python 3.12 environment. The [experiment dependencies](requirements-experiment.txt) match our Python 3.12.3 run. Scikit-learn 1.10.0 is required because the compact estimator uses its internal binning interface. Run from the repository root.
 
-[`run_partition_study(train, validation, test)`](src/partition_study.py) takes three prepared data frames. Use `src.data.prepare_rows` on partitions 1 and 2 together, then separately on 3 and 4. The in-memory reference returns the selected model and three score dictionaries. The original run accumulated Ridge statistics and binned predictors in batches. Scikit-learn used 200,000 training rows for bin boundaries and all 5,841,120 rows for fitting. The reference needs more memory and does not regenerate the complete results file with block statistics and daily counts.
+```bash
+python -m pip install -r requirements-experiment.txt
+python -m src.run_experiment --input data/train.parquet --verify
+```
+
+For individual downloads in one folder, replace `data/train.parquet` with the quoted path to that folder. [The reader](src/experiment_data.py) identifies each file by the dates stored inside it. Browser suffixes can differ from partition numbers. Leave one file per required partition in a flat folder, or use the directory layout above. Partition 0 is ignored. Each partition must cover its 170 dates with unique rows ordered by date, time and symbol. The run stops on missing dates, invalid targets, nonpositive or nonfinite weights, and conflicting keys.
+
+**What the command does**
+
+1. [Training](src/experiment_fit.py) computes exact medians on partitions 1 and 2 in groups of eight columns. It accumulates the Ridge equations in batches. The tree fits use 200,000 weighted draws to determine bin boundaries and all 5,841,120 rows for fitting. One byte per binned input limits memory use.
+2. [Selection](src/partition_study.py) compares 20 boosting checkpoints and two baselines on partition 3. The runner writes `selection.json` before reading partition 4 outcomes. It keeps the original fits.
+3. [Scoring](src/experiment_scores.py) accumulates weighted squared errors by date. It writes `assignment2_scores.json` with training, validation and test scores, block results, test denominator shares, daily wins and weighted RMSE. [Plotting](src/utils.py) generates the four Assignment 2 figures.
+4. `--verify` checks the complete generated report against [the recorded measurements](results/assignment2_scores.json). It checks names, counts and dates exactly and allows absolute differences up to `1e-10` for floating-point values. A mismatch exits with a nonzero status and keeps the generated output for inspection. The saved scores are read only after the new scores have been calculated.
+
+Each run writes two JSON files and four PNGs to a fresh folder under `runs/`. Use `--output "path/to/new-folder"` to specify a new or empty directory. Inputs, individual predictions and trained models stay out of the report. Git ignores `data/`, `runs/` and Parquet files. Keep other local output directories outside the repository.
+
+**View a verified run in Jupyter.** Set `CENG313_A2_REPORT` to the generated `assignment2_scores.json` before launching the notebook. The notebook verifies that its interpretation still applies. Leave this variable unset to use the published aggregates. The separate [in-memory reference](src/partition_study.py) is intended for small comparisons.
 
 #### Optional sampled experiment
 
@@ -199,3 +216,4 @@ The [competition Data tab](https://www.kaggle.com/competitions/jane-street-real-
 | 2026-12-30 | We checked the two 80-column inputs separately and added a comparison of both features against the better single addition. |
 | 2026-12-30 | We reported the full comparison on partitions 1–4, checked the selection against saved validation scores and explained the test result by date block. |
 | 2026-12-30 | We separated the effect of tree count from the effect of missing values, compared test ranges, checked the influence of each block and added offline tests. |
+| 2026-12-30 | We added a single command to train from local partitions, reproduce all aggregate scores and figures, and check them against the original run. |
