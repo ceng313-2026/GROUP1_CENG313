@@ -16,21 +16,57 @@ In Assignment 1, we tested whether a linear model could predict the market respo
 
 ## Assignment 2 model comparison
 
-**Our measured result.** Ridge reduced weighted squared error by 1.58% against the zero forecast on the 48,979 later rows in [Assignment 1](assignment1_eda_baseline.ipynb). Its weighted zero-mean R² was 0.015760 overall. Across the four date ranges it varied from 0.013201 on dates 154–161 to 0.021938 on dates 162–169.
+**Ridge had the lowest error on the test dates.** We selected Count/100 on validation. This model uses 100 boosted trees and adds the number of missing predictors in each row. On the 5,022,952 test rows, its weighted zero-mean R² was **0.009430**. Ridge scored **0.010431** on the same rows. The selected model's weighted squared error was 0.1011% higher.
 
-**What we could test.** Our [solution notebook](assignment2_solution.ipynb) checks a nonlinear model, its parameter selection and two additional features on artificial inputs. We have no new Jane Street score for boosting. The competition ended on [14 July 2025](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/overview/timeline). [Rule B.7](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/rules) limits data use and requires deletion after the competition. We could not verify a separate educational license.
+We used all 14,880,856 rows across partitions 1–4 of the competition training set. We left partition 0 out because we had already studied it in Assignment 1.
 
-### A second evaluation on the same competition
+| Purpose | Partition | Dates | Rows |
+|---|---|---|---:|
+| Fit both model families | 1 + 2 | 170–509 | 5,841,120 |
+| Select inputs and tree count | 3 | 510–679 | 4,016,784 |
+| Evaluate the fixed models | 4 | 680–849 | 5,022,952 |
 
-[GROUP02's reported results](https://github.com/ceng313-2026/GROUP02_CENG313/blob/e0285a96d29b83f9128912a72f3a1d1af1918289/assignment2_solution.ipynb) cover 5,609,560 rows on dates 1548–1698 in a study using partitions 6–9. CatBoost scored 0.00231. Their ensemble scored 0.00458 on the same rows they used to choose its weights. Our holdout used dates 136–169 in partition 0. Section 1 explains why the different dates and samples prevent a direct model ranking.
+### Did the selected model beat Ridge?
 
-### Hyperparameter selection and temporal stability
+Higher scores mean lower error. Raw uses the original 79 inputs. Count adds `missing_count`, Magnitude adds `abs_feature_06` and Both adds the pair. The number after the slash is the tree count.
+
+| Model | Train · 1 + 2 | Validation · 3 | Test · 4 |
+|---|---:|---:|---:|
+| Zero | 0.000000 | 0.000000 | 0.000000 |
+| Ridge | 0.009297 | 0.003576 | **0.010431** |
+| Raw/60 | 0.009859 | 0.004945 | 0.007594 |
+| Raw/100 | 0.012592 | 0.005789 | 0.009486 |
+| Count/100 | 0.012623 | **0.005803** | 0.009430 |
+| Magnitude/100 | 0.012605 | 0.005610 | 0.009225 |
+| Both/100 | 0.012592 | 0.005582 | 0.009276 |
+
+![Weighted zero-mean R² for seven forecasts. Count/100 led on validation and Ridge led on test.](results/validation_test.png)
+
+We trained four histogram gradient boosting models and checked each one after 20, 40, 60, 80 and 100 trees. We compared these 20 forecasts with zero and weighted Ridge on partition 3. We chose the highest validation score before evaluating partition 4 and kept the fits from partitions 1 and 2. We used a learning rate of 0.05, at most seven leaves, at least 100 rows per leaf, L2 of 1 and seed 42. Automatic early stopping was off.
+
+### Why did Ridge win overall?
+
+Count/100 beat Ridge on **96 of 170 test dates** and in **three of four blocks**. Dates 766–807 accounted for 24.82% of the rows and 42.70% of the metric denominator. That block alone cost Count/100 **0.0013934** points. The other three added just **0.0003926**. The notebook checks that weighting each block by its share of the sum of weighted squared targets recovers the pooled score for every model.
+
+![Contributions to the test score difference. The loss on dates 766–807 outweighs the three gains.](results/test_periods.png)
+
+[Notebook, Sections 4–6](assignment2_solution.ipynb) · [Aggregate scores](results/assignment2_scores.json) · [Training and selection code](src/partition_study.py)
+
+### Comparison with earlier evaluations
+
+In [Assignment 1](assignment1_eda_baseline.ipynb), Ridge scored 0.015760 on 48,979 sampled rows from dates 136–169. [GROUP02](https://github.com/ceng313-2026/GROUP02_CENG313/blob/e0285a96d29b83f9128912a72f3a1d1af1918289/assignment2_solution.ipynb) used partitions 6–9 and reported 0.00231 for CatBoost on 5,609,560 rows from dates 1548–1698. Their ensemble scored 0.00458 on the rows used to choose its weights. Neither period overlaps our Assignment 2 test dates. Only forecasts evaluated on the same rows support a direct comparison.
+
+These are local evaluations. We have no Kaggle score or rank for Assignment 2. The competition ended on [14 July 2025](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/overview/timeline). [Rule B.7](https://www.kaggle.com/competitions/jane-street-real-time-market-data-forecasting/rules) restricts data use and requires deletion after the competition. We could not verify separate educational permission. This repository contains aggregate results and figures. The training files, individual predictions and fitted models remain outside Git.
+
+### Separate check with expanding windows
+
+The optional notebook appendix uses a sample to study five changes to the reference settings. Sections 4–6 use the four whole partitions described above.
 
 1. Reserve the latest 20% of dates. In the earlier 80%, `src.models.tune_boosting` fits six candidates on three expanding training windows. Each validation window spans about 15% of the earlier dates.
 2. Vary one parameter at a time. The alternatives use a learning rate of 0.025, 100 iterations, 15 leaves, 50 observations per leaf or an L2 penalty of 10. Rank the candidates by pooled weighted zero-mean R² across the validation windows. The reference wins exact ties.
 3. Refit the selected configuration and Ridge on all earlier dates using the same 79 predictors. Evaluate both against zero on the same later rows. Inspect the training gap, weakest period, best-to-worst spread and number of blocks won.
 
-Section 3 prints the package versions, candidate scores and training gap for a reproducible **synthetic check**. The artificial target has a V-shaped relationship with one predictor. Section 4 selects settings independently whenever an authorized file is supplied.
+The setup cell prints the package versions. Section 3 reports candidate scores and the training gap for a reproducible **synthetic check**. The artificial target has a V-shaped relationship with one predictor. The appendix selects settings independently when supplied with an authorized file.
 
 ### Feature engineering
 
@@ -43,15 +79,15 @@ In [Assignment 2, Section 5](assignment2_solution.ipynb), we keep all 79 predict
 | Magnitude | `abs_feature_06` | 80 |
 | Both | `missing_count` and `abs_feature_06` | 81 |
 
-All four runs share the same dates, rows, weights and the setting selected on the original 79 inputs. The notebook checks feature values and row alignment, then reports overall and period-by-period changes when an authorized file is supplied.
+We compared the four input sets at 100 trees, the best checkpoint for the original inputs on validation. All four runs used the same rows and weights. The notebook checks the new values and row alignment, including the change in row C when one missing value becomes −3.5.
 
-**Change vs original** measures the difference in weighted zero-mean R² from the 79-input boosting run. We look first at the change across all validation rows, then at consistency across date blocks and the gap between training and validation. We keep the original predictors if none of the additions improves the overall score. Otherwise, we prefer a single addition if the second one brings no further gain.
+**Change vs original** measures the difference in weighted zero-mean R² from the 79-input model. Count improved validation R² by **0.00001340** in the pooled comparison and won two of four validation blocks. Its test R² fell **0.00005559** below Raw/100. Adding magnitude to Count lowered R² by **0.00022065** on validation and **0.00015367** on test. The pair failed to improve on the better single feature. We would retain Ridge as our benchmark and use a fresh evaluation period for any further model changes.
 
 ### Contributions
 
 | Member | Work in the repository |
 |---|---|
-| `Ram00s` | Weighted boosting, chronological comparison, feature experiments, integration and reproducibility checks. |
+| `Ram00s` | Weighted boosting, four-partition experiment, feature comparisons, results, plots and reproducibility checks. |
 | `mertyuced11` | Expanding-window selection, parameter search and temporal stability analysis. |
 | `karasungur` | Daily coverage and date-block analysis for Assignment 1. Input checks, the row C example and the comparison of paired versus single features for Assignment 2. |
 
@@ -84,9 +120,11 @@ From the repository root, install the packages with `python -m pip install -r re
 
 ### Assignment 2
 
-Run `python -m notebook assignment2_solution.ipynb` with `CENG313_A2_TRAIN_PATH` unset to reproduce the saved run. It reads no market data. The setup cell records the tested Python and package versions. Exact synthetic scores can vary across library versions.
+Run `python -m notebook assignment2_solution.ipynb` from the repository root with `CENG313_A2_TRAIN_PATH` unset. The default run tests the code on artificial rows, selects the winning checkpoint from saved validation scores, verifies the seven pooled test scores and regenerates both figures inline. It requires no competition files or Kaggle account. The setup cell reports the Python and package versions. Synthetic scores may vary across versions.
 
-In Section 5, filling one gap in row C with −3.5 reduces the missing count from 2 to 1 and gives a magnitude of 3.5. The last cell leaves the market comparison pending.
+**Training reference.** [`run_partition_study(train, validation, test)`](src/partition_study.py) takes three prepared data frames in chronological order. With authorized inputs, use `src.data.prepare_rows` on partitions 1 and 2 together, then separately on 3 and 4. The reference uses in-memory scikit-learn estimators and needs substantial RAM at full size. The recorded run accumulated Ridge statistics and binned predictors in batches to save memory. Scikit-learn's 200,000-row sample determined bin boundaries only. All 5,841,120 training rows contributed to fitting.
+
+**Optional sampled experiment.** This appendix has its own 80/20 date split and expanding windows. It leaves the four-partition results unchanged.
 
 If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_PATH` before starting Jupyter. It accepts a training Parquet file, a CSV file, a `partition_id=...` directory or a `train.parquet` directory. With the original first partition in the same row order, seed 42 and a 10% sampling probability reproduce the Assignment 1 split. For large Parquet inputs the notebook lowers the probability to target about 200,000 sampled rows. CSV input keeps the 10% rate. Use at least five distinct dates after sampling. Both the pooled inner windows and the final validation period need a positive weighted sum of squared targets. Compare the models refitted together on the selected rows.
 
@@ -103,8 +141,9 @@ If you have permission to use the data for this purpose, set `CENG313_A2_TRAIN_P
 | 2026-11-12 | We set up the group repository, recorded our team details and checked all 79 predictors against the feature dictionary. |
 | 2026-11-12 | We analyzed the first partition, saved four EDA plots and compared zero and Ridge on later dates and on a random holdout. |
 | 2026-11-13 | We compared daily row and symbol counts. We found a median of 1,063 rows per training day and 1,456 per validation day. |
-| 2026-12-27 | We added weighted boosting and checked the chronological comparison on artificial rows. Market evaluation is pending. |
+| 2026-12-27 | We added weighted boosting and checked the chronological comparison on artificial rows. |
 | 2026-12-27 | We reviewed the four saved Ridge scores, compared each model's weakest period with its overall score in the test pipeline and checked sampling across multiple Parquet files. |
-| 2026-12-27 | Added training-only expanding-window tuning, candidate scores, block ranges and synthetic checks. Market results remain pending. |
+| 2026-12-27 | Added training-only expanding-window tuning, candidate scores, block ranges and synthetic checks. |
 | 2026-12-30 | We added two row-level features, held the selected tree settings fixed across four input sets, checked the saved outputs and compared the two groups’ evaluation periods. |
 | 2026-12-30 | We checked the two 80-column inputs separately and added a comparison of both features against the better single addition. |
+| 2026-12-30 | We reported the full comparison on partitions 1–4, checked the selection against saved validation scores and explained the test result by date block. |
