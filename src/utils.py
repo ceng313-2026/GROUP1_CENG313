@@ -38,13 +38,16 @@ def plot_date_blocks(blocks, title):
     return fig
 
 
-def plot_partition_scores(scores, selected):
+def plot_partition_scores(scores, selected, date_ranges=("510–679", "680–849")):
     """Show validation and test on a common scale, keeping the same model order."""
     colors = {"Ridge": "#12665e", selected: "#b74b20"}
     palette = [colors.get(label, "#8298ad") for label in scores.index]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), sharey=True, layout="constrained")
-    limit = scores[["Validation", "Test"]].max().max() * 1.32
-    for ax, split, dates in zip(axes, ["Validation", "Test"], ["510–679", "680–849"]):
+    values = scores[["Validation", "Test"]]
+    low, high = min(0, values.min().min()), max(0, values.max().max())
+    span = high - low or 1.0
+    limits = (low - 0.38 * span if low < 0 else 0, high + 0.32 * span)
+    for ax, split, dates in zip(axes, ["Validation", "Test"], date_ranges):
         bars = ax.barh(scores.index, scores[split], height=0.6, color=palette)
         labels = ax.bar_label(bars, fmt="%.6f", padding=5, fontsize=10, color="#273d51")
         winner = scores[split].idxmax()
@@ -52,7 +55,7 @@ def plot_partition_scores(scores, selected):
         best.set_weight("bold")
         best.set_color(colors.get(winner, "#273d51"))
         ax.set_title(f"{split}  ·  dates {dates}", loc="left", pad=12, weight="bold")
-        ax.set_xlim(0, limit)
+        ax.set_xlim(*limits)
         ax.set_xlabel("Weighted zero-mean R²", labelpad=8)
         ax.grid(False, axis="y")
         ax.spines[["bottom", "left"]].set_visible(False)
@@ -150,3 +153,39 @@ def plot_feature_stability(scores, stability):
         ax.spines[["left", "bottom"]].set_visible(False)
         ax.tick_params(length=0, pad=7)
     return fig
+
+
+def save_experiment_plots(report, output_dir):
+    """Render the four Assignment 2 figures from one run's aggregate results."""
+    import pandas as pd
+
+    from .partition_study import CHECKPOINTS, summarize_stability
+
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    scores = pd.DataFrame({
+        split.title(): report[split] for split in ("train", "validation", "test")
+    }).loc[list(report["test"])]
+    validation = report["validation"]
+    grid = pd.DataFrame({"Raw": [validation[f"Raw/{n}"] for n in CHECKPOINTS]}, index=CHECKPOINTS)
+    blocks = pd.DataFrame(report["test_blocks"])
+    stability = summarize_stability(blocks, scores.index)
+    # The comparison remains meaningful even if Ridge or zero wins validation.
+    booster = max((name for name in validation if "/" in name), key=validation.get)
+    blocks["Contribution"] = blocks.energy_share * (blocks[booster] - blocks["Ridge"])
+    dates = [(report[split][0]["begin"], report[split][-1]["end"])
+             for split in ("validation_blocks", "test_blocks")]
+    date_ranges = [f"{start}–{end}" for start, end in dates]
+
+    def save(name, figure):
+        try:
+            figure.savefig(output_dir / name, dpi=100, bbox_inches="tight")
+        finally:
+            plt.close(figure)
+
+    with plt.rc_context():
+        style_plots()
+        save("validation_test.png", plot_partition_scores(scores, booster, date_ranges))
+        save("test_periods.png", plot_test_contributions(blocks, booster))
+        save("tree_diagnostics.png", plot_tree_diagnostics(grid, scores))
+        save("feature_stability.png", plot_feature_stability(scores, stability))

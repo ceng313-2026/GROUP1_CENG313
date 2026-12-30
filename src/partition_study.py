@@ -23,6 +23,17 @@ def select_model(validation_scores):
     return max(validation_scores, key=validation_scores.get)
 
 
+def comparison_labels(validation_scores):
+    """Keep the plotted references, matched variants and best validation booster."""
+    raw_stage = max(CHECKPOINTS, key=lambda n: validation_scores[f"Raw/{n}"])
+    candidates = [f"{name}/{n}" for name in INPUTS for n in CHECKPOINTS]
+    best_tree = max(candidates, key=validation_scores.get)
+    labels = ["Zero", "Ridge", "Raw/60", "Raw/100", "Count/100", "Magnitude/100", "Both/100"]
+    labels.extend(f"{name}/{raw_stage}" for name in INPUTS)
+    labels.append(best_tree)
+    return list(dict.fromkeys(labels))
+
+
 def _score(rows, ridge, trees, candidates):
     """Score each requested checkpoint while advancing each fitted model once."""
     y, weights = rows[TARGET], rows[WEIGHT]
@@ -57,11 +68,7 @@ def run_partition_study(train, validation, test):
     candidates = [f"{name}/{stage}" for name in INPUTS for stage in CHECKPOINTS]
     scores = _score(validation, ridge, trees, candidates)
     selected = select_model(scores)
-    best_tree = max(candidates, key=scores.get)
-    best_raw = max(CHECKPOINTS, key=lambda stage: scores[f"Raw/{stage}"])
-
-    # Retain the 60-tree reference and hold tree count fixed across feature sets.
-    report = {"Raw/60", best_tree} | {f"{name}/{best_raw}" for name in INPUTS}
+    report = comparison_labels(scores)
     return {
         "selected": selected,
         "validation": scores,
